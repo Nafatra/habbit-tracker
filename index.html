@@ -1489,8 +1489,8 @@
       projectId: "habbit-tracker-32d5d",
       storageBucket: "habbit-tracker-32d5d.firebasestorage.app",
       messagingSenderId: "658719153342",
-      appId: "1:658719153342:web:8d8f65cb1104661423d2ef",
-      measurementId: "G-X2CN5VZ7F2"
+      appId: "1:658719153342:web:0792a7dd94e79df623d2ef",
+      measurementId: "G-9CK7LQC4MM"
     };
 
     const CATEGORY_ICONS = {
@@ -1988,11 +1988,15 @@
         const raw = localStorage.getItem(STORAGE_KEY_SYNC);
         if (raw) {
           const parsed = JSON.parse(raw);
-          return {
+          const isLegacyWebApp = parsed.config?.appId === '1:658719153342:web:8d8f65cb1104661423d2ef';
+          const activeConfig = (!parsed.config || isLegacyWebApp) ? DEFAULT_FIREBASE_CONFIG : parsed.config;
+          const normalized = {
             enabled: parsed.enabled !== false,
             syncKey: parsed.syncKey || 'aurelia-personal',
-            config: parsed.config || DEFAULT_FIREBASE_CONFIG
+            config: activeConfig
           };
+          if (isLegacyWebApp) saveSyncSettings(normalized);
+          return normalized;
         }
       } catch (_) {}
       return {
@@ -2151,8 +2155,12 @@
         }
 
         const fbApp = initializeApp(settings.config);
-        const fbAuth = getAuth(fbApp);
-        await signInAnonymously(fbAuth);
+        try {
+          const fbAuth = getAuth(fbApp);
+          await signInAnonymously(fbAuth);
+        } catch (authErr) {
+          console.warn('Anonymous auth dilewati, lanjut menghubungkan Firestore:', authErr?.code || authErr);
+        }
         fbDb = getFirestore(fbApp);
 
         const safeKey = (settings.syncKey || 'aurelia-personal').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -2162,46 +2170,57 @@
           docRef,
           async (snap) => {
             lastCloudSyncTime = formatNowTime();
-            updateSyncIndicators('connected', `Tersinkron ${lastCloudSyncTime}`);
-
+            updateSyncIndicators('connected', `Key: ${settings.syncKey} • Sinkron ${lastCloudSyncTime}`);
             if (!hasNotifiedFirebaseResult) {
               hasNotifiedFirebaseResult = true;
-              showToast(`Terhubung ke Firebase Cloud (Key: ${settings.syncKey}) ☁️`, 'success');
+              showToast('Terhubung ke Firebase Cloud ✓', 'success');
             }
 
             if (snap.exists()) {
               const data = snap.data();
               if (data && data.payload) {
-                const remoteState = JSON.parse(data.payload);
-                if ((remoteState.updatedAt || 0) > (appState.updatedAt || 0)) {
-                  isApplyingRemoteSnapshot = true;
-                  appState = {
-                    habits: Array.isArray(remoteState.habits) ? remoteState.habits : [],
-                    logs: remoteState.logs || {},
-                    schedules: Array.isArray(remoteState.schedules) ? remoteState.schedules : [],
-                    scheduleCompletions: remoteState.scheduleCompletions || {},
-                    journals: remoteState.journals || {},
-                    transactions: Array.isArray(remoteState.transactions) ? remoteState.transactions : [],
-                    monthlyBudget: Number(remoteState.monthlyBudget) || 5000000,
-                    currency: remoteState.currency === 'MYR' ? 'MYR' : 'IDR',
-                    bonusXp: Number(remoteState.bonusXp) || 0,
-                    updatedAt: Number(remoteState.updatedAt) || Date.now()
-                  };
-                  saveLocalOnly();
-                  refreshAllUI();
-                  isApplyingRemoteSnapshot = false;
-                  showToast('Data terbaru disinkronkan dari Firebase ✨', 'gold');
+                try {
+                  const remoteState = JSON.parse(data.payload);
+                  if (remoteState && Number(remoteState.updatedAt || 0) > Number(appState.updatedAt || 0)) {
+                    isApplyingRemoteSnapshot = true;
+                    appState = {
+                      habits: Array.isArray(remoteState.habits) ? remoteState.habits : appState.habits,
+                      logs: remoteState.logs || {},
+                      schedules: Array.isArray(remoteState.schedules) ? remoteState.schedules : [],
+                      scheduleCompletions: remoteState.scheduleCompletions || {},
+                      journals: remoteState.journals || {},
+                      transactions: Array.isArray(remoteState.transactions) ? remoteState.transactions : [],
+                      monthlyBudget: Number(remoteState.monthlyBudget) || 5000000,
+                      currency: remoteState.currency === 'MYR' ? 'MYR' : 'IDR',
+                      bonusXp: Number(remoteState.bonusXp) || 0,
+                      updatedAt: Number(remoteState.updatedAt) || Date.now()
+                    };
+                    saveLocalOnly();
+                    refreshAllUI();
+                    isApplyingRemoteSnapshot = false;
+                    showToast('Data diperbarui dari perangkat lain ☁️', 'gold');
+                  } else if (Number(appState.updatedAt || 0) > Number(remoteState.updatedAt || 0)) {
+                    await setDoc(docRef, {
+                      payload: JSON.stringify(appState),
+                      updatedAt: appState.updatedAt
+                    });
+                  }
+                } catch (parseErr) {
+                  console.warn('Gagal memproses payload cloud:', parseErr);
                 }
               }
             } else {
-              await persistState(true);
+              await setDoc(docRef, {
+                payload: JSON.stringify(appState),
+                updatedAt: appState.updatedAt || Date.now()
+              });
             }
           },
           (err) => {
             console.warn('Snapshot listener error:', err);
             const reason = err?.code === 'permission-denied'
-              ? 'Izin Firestore ditolak (cek Rules)'
-              : 'Koneksi Firestore terputus';
+              ? 'Izin Firestore ditolak (aktifkan allow read, write: if true di tab Rules)'
+              : `Firestore error (${err?.code || 'terputus'})`;
             updateSyncIndicators('error', reason);
             if (!hasNotifiedFirebaseResult) {
               hasNotifiedFirebaseResult = true;
@@ -2213,7 +2232,7 @@
         console.warn('Firebase init fallback to local:', err);
         const reason = !navigator.onLine
           ? 'Perangkat sedang offline'
-          : 'Gagal terhubung ke server Firebase';
+          : `Gagal terhubung (${err?.code || err?.message || 'cek koneksi / Brave Shields'})`;
         updateSyncIndicators('error', reason);
         if (!hasNotifiedFirebaseResult) {
           hasNotifiedFirebaseResult = true;
@@ -2291,43 +2310,6 @@
       updateSyncIndicators('disconnected', 'Sinkronisasi cloud dinonaktifkan');
       closeSyncModal();
       showToast('Firebase diputuskan. Menggunakan penyimpanan lokal.', 'gold');
-    };
-
-    window.closeSyncModal = function() {
-      const modal = document.getElementById('sync-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    };
-
-    window.connectCloudSyncFromModal = async function() {
-      const syncKey = document.getElementById('sync-key-input').value.trim() || 'aurelia-personal';
-      const rawCfg = document.getElementById('firebase-config-input').value;
-      try {
-        const parsedCfg = parseSmartConfigInput(rawCfg);
-        if (!parsedCfg || !parsedCfg.projectId || !parsedCfg.apiKey) {
-          showToast('Konfigurasi Firebase tidak lengkap.', 'error');
-          return;
-        }
-        saveSyncSettings({ enabled: true, syncKey, config: parsedCfg });
-        closeSyncModal();
-        showToast('Menghubungkan ke Cloud Sync...', 'gold');
-        await initCloudSync();
-      } catch (e) {
-        showToast('Format konfigurasi tidak valid. Periksa tanda kurung kurawal.', 'error');
-      }
-    };
-
-    window.disconnectCloudSync = function() {
-      const settings = getSyncSettings();
-      settings.enabled = false;
-      saveSyncSettings(settings);
-      if (fbUnsubscribe) {
-        fbUnsubscribe();
-        fbUnsubscribe = null;
-      }
-      updateSyncIndicators(false, 'Mode Lokal');
-      closeSyncModal();
-      showToast('Cloud Sync dinonaktifkan. Menggunakan penyimpanan lokal.', 'gold');
     };
 
     /* =========================================================================

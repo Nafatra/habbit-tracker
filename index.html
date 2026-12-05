@@ -266,12 +266,15 @@
 
     <!-- Sidebar Footer: Cloud Sync Status + XP Rank -->
     <div class="p-4 space-y-3 border-t border-champagne-500/15">
-      <button onclick="openSyncModal()" class="w-full p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-champagne-500/20 hover:border-champagne-500/45 flex items-center justify-between text-left transition cursor-pointer">
+      <button id="sidebar-sync-card" onclick="openSyncModal()" class="w-full p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-champagne-500/20 hover:border-champagne-500/45 flex items-center justify-between text-left transition cursor-pointer">
         <div class="flex items-center gap-2.5 min-w-0">
-          <span id="sidebar-sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <span class="relative flex h-2.5 w-2.5 shrink-0">
+            <span id="sidebar-sync-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+            <span id="sidebar-sync-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400"></span>
+          </span>
           <div class="min-w-0">
-            <div id="sidebar-sync-title" class="text-xs font-bold truncate">Menghubungkan...</div>
-            <div id="sidebar-sync-sub" class="text-[10px] text-[var(--text-muted)] truncate">Ketuk untuk atur Sync Key</div>
+            <div id="sidebar-sync-title" class="text-xs font-bold truncate">Menghubungkan Firebase...</div>
+            <div id="sidebar-sync-sub" class="text-[10px] text-[var(--text-muted)] truncate">Memeriksa koneksi cloud</div>
           </div>
         </div>
         <i data-lucide="cloud" class="w-4 h-4 text-champagne-400 shrink-0"></i>
@@ -315,9 +318,12 @@
           </div>
 
           <!-- Quick Cloud Status Pill on Mobile -->
-          <button onclick="openSyncModal()" class="md:hidden px-3 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/25 flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
-            <span id="mobile-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="mobile-sync-label">Sync</span>
+          <button id="mobile-sync-pill" onclick="openSyncModal()" class="md:hidden px-3 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/25 flex items-center gap-1.5 text-[11px] font-semibold transition cursor-pointer">
+            <span class="relative flex h-2 w-2 shrink-0">
+              <span id="mobile-sync-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span id="mobile-sync-dot" class="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+            </span>
+            <span id="mobile-sync-label">Cek FB...</span>
           </button>
         </div>
 
@@ -336,9 +342,12 @@
           </div>
 
           <!-- Cloud Sync Pill (Desktop) -->
-          <button onclick="openSyncModal()" class="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/25 hover:border-champagne-500/50 text-xs font-semibold transition cursor-pointer">
-            <span id="header-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="header-sync-label">Sync Cloud</span>
+          <button id="header-sync-pill" onclick="openSyncModal()" class="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/25 hover:border-champagne-500/50 text-xs font-semibold transition cursor-pointer">
+            <span class="relative flex h-2 w-2 shrink-0">
+              <span id="header-sync-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span id="header-sync-dot" class="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+            </span>
+            <span id="header-sync-label">Menghubungkan Firebase...</span>
           </button>
 
           <!-- Theme Toggle -->
@@ -1401,6 +1410,23 @@
         </button>
       </div>
 
+      <!-- Live Firebase Connection Status Banner -->
+      <div id="modal-firebase-status-box" class="p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-amber-500/30 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="relative flex h-3 w-3 shrink-0">
+            <span id="modal-sync-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+            <span id="modal-sync-dot" class="relative inline-flex rounded-full h-3 w-3 bg-amber-400"></span>
+          </span>
+          <div class="min-w-0">
+            <div id="modal-sync-status-title" class="text-xs font-extrabold text-amber-400">Memeriksa Koneksi Firebase...</div>
+            <div id="modal-sync-status-detail" class="text-[11px] text-[var(--text-secondary)] truncate">Project: habbit-tracker-32d5d</div>
+          </div>
+        </div>
+        <button type="button" onclick="retryFirebaseConnection()" class="px-3 py-1.5 rounded-full bg-[var(--bg-card-solid)] border border-champagne-500/25 hover:border-champagne-400 text-[11px] font-bold text-champagne-400 shrink-0 cursor-pointer">
+          Tes Ulang
+        </button>
+      </div>
+
       <div class="space-y-3">
         <div>
           <label for="sync-key-input" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Sync Key Pribadi (Gunakan kunci yang sama di HP &amp; Laptop)</label>
@@ -1508,50 +1534,7 @@
     const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
     /* =========================================================================
-       2. STATE VARIABLES
-    ========================================================================= */
-    let appState = {
-      habits: [],
-      logs: {},
-      schedules: [],
-      scheduleCompletions: {},
-      journals: {},
-      transactions: [],
-      monthlyBudget: 5000000,
-      currency: 'IDR',
-      bonusXp: 0,
-      updatedAt: 0
-    };
-
-    let selectedDateStr = toLocalDateStr(new Date());
-    let calendarViewYear = new Date().getFullYear();
-    let calendarViewMonth = new Date().getMonth();
-    let calendarInspectedDate = selectedDateStr;
-
-    let financeViewYear = new Date().getFullYear();
-    let financeViewMonth = new Date().getMonth();
-    let filterFinanceType = 'all';
-    let filterFinanceCategory = 'Semua';
-    let financeBreakdownTab = 'expense';
-
-    let filterTime = 'Semua Waktu';
-    let filterCategory = 'Semua';
-    let filterSchedulePriority = 'Semua';
-
-    // Focus Timer State
-    let focusTotalSeconds = 25 * 60;
-    let focusRemainingSeconds = 25 * 60;
-    let focusInterval = null;
-    let focusRunning = false;
-
-    // Cloud Sync State
-    let fbDb = null;
-    let fbUnsubscribe = null;
-    let isCloudConnected = false;
-    let isApplyingRemoteSnapshot = false;
-
-    /* =========================================================================
-       3. DATE & UTILITY HELPERS
+       2. DATE, CURRENCY & UI UTILITY HELPERS
     ========================================================================= */
     function toLocalDateStr(dateObj) {
       const y = dateObj.getFullYear();
@@ -1561,64 +1544,68 @@
     }
 
     function parseLocalDate(dateStr) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
+      const [y, m, d] = (dateStr || toLocalDateStr(new Date())).split('-').map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
     }
 
-    function addDaysToDateStr(dateStr, deltaDays) {
+    function addDaysToDateStr(dateStr, delta) {
       const dt = parseLocalDate(dateStr);
-      dt.setDate(dt.getDate() + deltaDays);
+      dt.setDate(dt.getDate() + delta);
       return toLocalDateStr(dt);
     }
 
     function formatIndonesianDate(dateStr) {
       const dt = parseLocalDate(dateStr);
-      return `${DAY_NAMES_FULL[dt.getDay()]}, ${dt.getDate()} ${MONTH_NAMES[dt.getMonth()]} ${dt.getFullYear()}`;
+      const dayName = DAY_NAMES_FULL[dt.getDay()];
+      return `${dayName}, ${dt.getDate()} ${MONTH_NAMES[dt.getMonth()]} ${dt.getFullYear()}`;
     }
 
-    function formatCurrency(amount, currencyCode = appState.currency || 'IDR') {
-      if (currencyCode === 'MYR') {
-        const num = Number(amount) || 0;
+    function formatNowTime() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function formatRupiah(amount) {
+      const num = Number(amount) || 0;
+      if (appState.currency === 'MYR') {
         return 'RM ' + num.toLocaleString('en-MY', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2
         });
       }
-      const num = Math.round(Number(amount) || 0);
-      return 'Rp ' + num.toLocaleString('id-ID');
-    }
-
-    function formatRupiah(amount) {
-      return formatCurrency(amount, appState.currency || 'IDR');
+      return 'Rp ' + Math.round(num).toLocaleString('id-ID');
     }
 
     function updateCurrencyUIControls() {
-      const curr = appState.currency || 'IDR';
+      const curr = appState.currency === 'MYR' ? 'MYR' : 'IDR';
+
       document.querySelectorAll('.curr-switch-btn').forEach(btn => {
-        const isTarget = btn.dataset.curr === curr;
-        const isSmall = btn.textContent.trim().length <= 2;
-        if (isSmall) {
-          btn.className = isTarget
-            ? 'curr-switch-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-champagne-500 text-obsidian-950 transition cursor-pointer'
-            : 'curr-switch-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] transition cursor-pointer';
-        } else {
-          btn.className = isTarget
+        const isActive = btn.dataset.curr === curr;
+        if (btn.closest('#finance-modal')) {
+          btn.className = isActive
+            ? 'curr-switch-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-champagne-500 text-obsidian-950 transition cursor-pointer'
+            : 'curr-switch-btn px-2 py-0.5 rounded-full text-[10px] font-semibold text-[var(--text-secondary)] transition cursor-pointer';
+        } else if (btn.closest('#view-finance')) {
+          btn.className = isActive
             ? 'curr-switch-btn px-3 py-1 rounded-full text-xs font-bold bg-champagne-500 text-obsidian-950 transition cursor-pointer'
             : 'curr-switch-btn px-3 py-1 rounded-full text-xs font-semibold text-[var(--text-secondary)] transition cursor-pointer';
+        } else {
+          btn.className = isActive
+            ? 'curr-switch-btn px-2.5 py-1 rounded-full text-[11px] font-bold bg-champagne-500 text-obsidian-950 transition cursor-pointer'
+            : 'curr-switch-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] transition cursor-pointer';
         }
       });
 
-      const amountLabel = document.getElementById('finance-amount-label');
-      const amountInput = document.getElementById('finance-amount');
+      const amtLabel = document.getElementById('finance-amount-label');
+      const amtInput = document.getElementById('finance-amount');
       const quickBox = document.getElementById('finance-quick-amounts');
-      if (amountLabel) {
-        amountLabel.textContent = curr === 'MYR' ? 'Nominal (RM)' : 'Nominal (Rp)';
-      }
-      if (amountInput) {
-        amountInput.placeholder = curr === 'MYR' ? 'Contoh: 25.50' : 'Contoh: 50000';
-      }
-      if (quickBox) {
-        if (curr === 'MYR') {
+      const budgetLabel = document.getElementById('budget-limit-label');
+
+      if (curr === 'MYR') {
+        if (amtLabel) amtLabel.textContent = 'Nominal (RM)';
+        if (amtInput) amtInput.placeholder = 'Contoh: 25.50';
+        if (budgetLabel) budgetLabel.textContent = 'Batas Maksimal Pengeluaran per Bulan (RM)';
+        if (quickBox) {
           quickBox.innerHTML = `
             <button type="button" onclick="addQuickFinanceAmount(5)" class="px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/20 text-[10px] font-mono font-semibold hover:border-champagne-400 cursor-pointer">+RM 5</button>
             <button type="button" onclick="addQuickFinanceAmount(10)" class="px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/20 text-[10px] font-mono font-semibold hover:border-champagne-400 cursor-pointer">+RM 10</button>
@@ -1626,7 +1613,12 @@
             <button type="button" onclick="addQuickFinanceAmount(50)" class="px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/20 text-[10px] font-mono font-semibold hover:border-champagne-400 cursor-pointer">+RM 50</button>
             <button type="button" onclick="addQuickFinanceAmount(100)" class="px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/20 text-[10px] font-mono font-semibold hover:border-champagne-400 cursor-pointer">+RM 100</button>
           `;
-        } else {
+        }
+      } else {
+        if (amtLabel) amtLabel.textContent = 'Nominal (Rp)';
+        if (amtInput) amtInput.placeholder = 'Contoh: 50000';
+        if (budgetLabel) budgetLabel.textContent = 'Batas Maksimal Pengeluaran per Bulan (Rp)';
+        if (quickBox) {
           quickBox.innerHTML = `
             <button type="button" onclick="addQuickFinanceAmount(10000)" class="px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/20 text-[10px] font-mono font-semibold hover:border-champagne-400 cursor-pointer">+10rb</button>
             <button type="button" onclick="addQuickFinanceAmount(25000)" class="px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-champagne-500/20 text-[10px] font-mono font-semibold hover:border-champagne-400 cursor-pointer">+25rb</button>
@@ -1636,34 +1628,12 @@
           `;
         }
       }
-
-      const budgetLabel = document.getElementById('budget-limit-label');
-      if (budgetLabel) {
-        budgetLabel.textContent = curr === 'MYR'
-          ? 'Batas Maksimal Pengeluaran per Bulan (RM)'
-          : 'Batas Maksimal Pengeluaran per Bulan (Rp)';
-      }
     }
 
     window.setAppCurrency = function(curr) {
-      if (curr !== 'IDR' && curr !== 'MYR') return;
-      if (appState.currency === curr) return;
-      appState.currency = curr;
-
-      // Adjust untouched default monthly budget to a realistic equivalent
-      if (curr === 'MYR' && Number(appState.monthlyBudget) === 5000000) {
-        appState.monthlyBudget = 2500;
-      } else if (curr === 'IDR' && Number(appState.monthlyBudget) === 2500) {
-        appState.monthlyBudget = 5000000;
-      }
-
+      appState.currency = curr === 'MYR' ? 'MYR' : 'IDR';
       persistState(true);
-      showToast(
-        curr === 'MYR'
-          ? 'Mata uang diubah ke Ringgit Malaysia (RM) 🇲🇾'
-          : 'Mata uang diubah ke Rupiah (Rp) 🇮🇩',
-        'gold'
-      );
+      showToast(`Mata uang diubah ke ${appState.currency === 'MYR' ? 'Ringgit Malaysia (RM)' : 'Rupiah (Rp)'}`, 'gold');
     };
 
     function escapeHtml(str) {
@@ -1716,6 +1686,53 @@
         setTimeout(() => toast.remove(), 300);
       }, 3200);
     }
+
+    /* =========================================================================
+       3. STATE VARIABLES
+    ========================================================================= */
+    let appState = {
+      habits: [],
+      logs: {},
+      schedules: [],
+      scheduleCompletions: {},
+      journals: {},
+      transactions: [],
+      monthlyBudget: 5000000,
+      currency: 'IDR',
+      bonusXp: 0,
+      updatedAt: 0
+    };
+
+    let selectedDateStr = toLocalDateStr(new Date());
+    let calendarViewYear = new Date().getFullYear();
+    let calendarViewMonth = new Date().getMonth();
+    let calendarInspectedDate = selectedDateStr;
+
+    let financeViewYear = new Date().getFullYear();
+    let financeViewMonth = new Date().getMonth();
+    let filterFinanceType = 'all';
+    let filterFinanceCategory = 'Semua';
+    let financeBreakdownTab = 'expense';
+
+    let filterTime = 'Semua Waktu';
+    let filterCategory = 'Semua';
+    let filterSchedulePriority = 'Semua';
+
+    // Focus Timer State
+    let focusTotalSeconds = 25 * 60;
+    let focusRemainingSeconds = 25 * 60;
+    let focusInterval = null;
+    let focusRunning = false;
+
+    // Cloud Sync State
+    let fbDb = null;
+    let fbUnsubscribe = null;
+    let isCloudConnected = false;
+    let isApplyingRemoteSnapshot = false;
+    let firebaseStatusState = 'connecting';
+    let firebaseStatusDetail = 'Memeriksa koneksi cloud...';
+    let lastCloudSyncTime = null;
+    let hasNotifiedFirebaseResult = false;
 
     /* =========================================================================
        4. INITIAL DEMO DATA GENERATOR (75 DAYS HISTORY + SAMPLE SCHEDULES)
@@ -1957,8 +1974,11 @@
             payload: JSON.stringify(appState),
             updatedAt: appState.updatedAt
           });
+          lastCloudSyncTime = formatNowTime();
+          updateSyncIndicators('connected', `Tersinkron ${lastCloudSyncTime}`);
         } catch (err) {
           console.warn('Cloud push tertunda:', err);
+          updateSyncIndicators('error', 'Gagal mengirim data ke Firebase');
         }
       }
     }
@@ -1986,43 +2006,138 @@
       localStorage.setItem(STORAGE_KEY_SYNC, JSON.stringify(settings));
     }
 
-    function updateSyncIndicators(connected, labelText) {
-      isCloudConnected = connected;
-      const dotColor = connected ? 'bg-emerald-400' : 'bg-amber-400';
+    function updateSyncIndicators(state, detailText = '') {
+      firebaseStatusState = state;
+      if (detailText) firebaseStatusDetail = detailText;
+      isCloudConnected = state === 'connected';
 
+      const settings = getSyncSettings();
+      const syncKey = settings.syncKey || 'aurelia-personal';
+      const projectId = settings.config?.projectId || 'habbit-tracker-32d5d';
+
+      const palette = {
+        connected: {
+          dot: 'bg-emerald-400',
+          ping: 'bg-emerald-400 animate-ping',
+          pillBorder: 'border-emerald-500/40 text-emerald-300',
+          cardBorder: 'border-emerald-500/35',
+          titleColor: 'text-emerald-400',
+          headerText: 'Firebase Terhubung',
+          mobileText: 'FB Aktif',
+          sidebarTitle: 'Firebase Terhubung',
+          sidebarSub: lastCloudSyncTime ? `Key: ${syncKey} • ${lastCloudSyncTime}` : `Key: ${syncKey}`,
+          modalTitle: 'Terhubung ke Firebase Cloud ✓',
+          modalDetail: `Project: ${projectId} • Key: ${syncKey}${lastCloudSyncTime ? ` • Sinkron ${lastCloudSyncTime}` : ''}`
+        },
+        connecting: {
+          dot: 'bg-amber-400',
+          ping: 'bg-amber-400 animate-ping',
+          pillBorder: 'border-amber-500/40 text-amber-300',
+          cardBorder: 'border-amber-500/30',
+          titleColor: 'text-amber-400',
+          headerText: 'Menghubungkan Firebase...',
+          mobileText: 'Cek FB...',
+          sidebarTitle: 'Menghubungkan Firebase...',
+          sidebarSub: 'Memeriksa koneksi cloud...',
+          modalTitle: 'Sedang Menghubungkan ke Firebase...',
+          modalDetail: `Project: ${projectId} • Key: ${syncKey}`
+        },
+        disconnected: {
+          dot: 'bg-slate-400',
+          ping: 'hidden',
+          pillBorder: 'border-champagne-500/25 text-[var(--text-secondary)]',
+          cardBorder: 'border-champagne-500/20',
+          titleColor: 'text-[var(--text-secondary)]',
+          headerText: 'Firebase Nonaktif (Lokal)',
+          mobileText: 'Lokal',
+          sidebarTitle: 'Belum Terhubung (Lokal)',
+          sidebarSub: 'Ketuk untuk aktifkan Cloud Sync',
+          modalTitle: 'Firebase Belum Terhubung (Mode Lokal)',
+          modalDetail: detailText || 'Data hanya tersimpan di perangkat ini.'
+        },
+        error: {
+          dot: 'bg-rose-400',
+          ping: 'hidden',
+          pillBorder: 'border-rose-500/40 text-rose-300',
+          cardBorder: 'border-rose-500/35',
+          titleColor: 'text-rose-400',
+          headerText: 'Firebase Belum Terhubung',
+          mobileText: 'Offline',
+          sidebarTitle: 'Firebase Terputus',
+          sidebarSub: detailText || 'Cek internet / Rules Firestore',
+          modalTitle: 'Gagal Terhubung ke Firebase',
+          modalDetail: detailText || 'Periksa koneksi internet atau Rules Firestore.'
+        }
+      };
+
+      const ui = palette[state] || palette.disconnected;
+
+      const sCard = document.getElementById('sidebar-sync-card');
+      const sPing = document.getElementById('sidebar-sync-ping');
       const sDot = document.getElementById('sidebar-sync-dot');
       const sTitle = document.getElementById('sidebar-sync-title');
       const sSub = document.getElementById('sidebar-sync-sub');
+
+      if (sCard) sCard.className = `w-full p-3.5 rounded-2xl bg-[var(--bg-elevated)] border ${ui.cardBorder} hover:border-champagne-500/45 flex items-center justify-between text-left transition cursor-pointer`;
+      if (sPing) sPing.className = `absolute inline-flex h-full w-full rounded-full opacity-75 ${ui.ping}`;
+      if (sDot) sDot.className = `relative inline-flex rounded-full h-2.5 w-2.5 ${ui.dot}`;
+      if (sTitle) {
+        sTitle.textContent = ui.sidebarTitle;
+        sTitle.className = `text-xs font-bold truncate ${ui.titleColor}`;
+      }
+      if (sSub) sSub.textContent = ui.sidebarSub;
+
+      const hPill = document.getElementById('header-sync-pill');
+      const hPing = document.getElementById('header-sync-ping');
       const hDot = document.getElementById('header-sync-dot');
       const hLabel = document.getElementById('header-sync-label');
+
+      if (hPill) hPill.className = `hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--bg-elevated)] border ${ui.pillBorder} hover:border-champagne-500/50 text-xs font-semibold transition cursor-pointer`;
+      if (hPing) hPing.className = `absolute inline-flex h-full w-full rounded-full opacity-75 ${ui.ping}`;
+      if (hDot) hDot.className = `relative inline-flex rounded-full h-2 w-2 ${ui.dot}`;
+      if (hLabel) hLabel.textContent = ui.headerText;
+
+      const mPill = document.getElementById('mobile-sync-pill');
+      const mPing = document.getElementById('mobile-sync-ping');
       const mDot = document.getElementById('mobile-sync-dot');
       const mLabel = document.getElementById('mobile-sync-label');
+
+      if (mPill) mPill.className = `md:hidden px-3 py-1.5 rounded-full bg-[var(--bg-elevated)] border ${ui.pillBorder} flex items-center gap-1.5 text-[11px] font-semibold transition cursor-pointer`;
+      if (mPing) mPing.className = `absolute inline-flex h-full w-full rounded-full opacity-75 ${ui.ping}`;
+      if (mDot) mDot.className = `relative inline-flex rounded-full h-2 w-2 ${ui.dot}`;
+      if (mLabel) mLabel.textContent = ui.mobileText;
+
+      const modalBox = document.getElementById('modal-firebase-status-box');
+      const modalPing = document.getElementById('modal-sync-ping');
+      const modalDot = document.getElementById('modal-sync-dot');
+      const modalTitle = document.getElementById('modal-sync-status-title');
+      const modalDetail = document.getElementById('modal-sync-status-detail');
+
+      if (modalBox) modalBox.className = `p-3.5 rounded-2xl bg-[var(--bg-elevated)] border ${ui.cardBorder} flex items-center justify-between gap-3`;
+      if (modalPing) modalPing.className = `absolute inline-flex h-full w-full rounded-full opacity-75 ${ui.ping}`;
+      if (modalDot) modalDot.className = `relative inline-flex rounded-full h-3 w-3 ${ui.dot}`;
+      if (modalTitle) {
+        modalTitle.textContent = ui.modalTitle;
+        modalTitle.className = `text-xs font-extrabold ${ui.titleColor}`;
+      }
+      if (modalDetail) modalDetail.textContent = ui.modalDetail;
+
       const manageStatus = document.getElementById('manage-sync-status');
-
-      const syncKey = getSyncSettings().syncKey || 'aurelia-personal';
-
-      if (sDot) sDot.className = `w-2.5 h-2.5 rounded-full ${dotColor} shrink-0`;
-      if (sTitle) sTitle.textContent = connected ? 'Cloud Sync Aktif' : labelText;
-      if (sSub) sSub.textContent = connected ? `Key: ${syncKey}` : 'Tersimpan lokal di perangkat';
-
-      if (hDot) hDot.className = `w-2 h-2 rounded-full ${dotColor}`;
-      if (hLabel) hLabel.textContent = connected ? 'Cloud Sync Aktif' : labelText;
-
-      if (mDot) mDot.className = `w-2 h-2 rounded-full ${dotColor}`;
-      if (mLabel) mLabel.textContent = connected ? 'Cloud' : 'Lokal';
-
       if (manageStatus) {
-        manageStatus.textContent = connected ? `Terhubung (Key: ${syncKey})` : labelText;
-        manageStatus.className = connected ? 'text-[11px] text-emerald-400 font-semibold' : 'text-[11px] text-amber-400';
+        manageStatus.textContent = ui.modalTitle;
+        manageStatus.className = `text-[11px] font-semibold ${ui.titleColor}`;
       }
     }
 
-    async function initCloudSync() {
+    async function initCloudSync(forceNotify = false) {
+      if (forceNotify) hasNotifiedFirebaseResult = false;
       const settings = getSyncSettings();
       if (!settings.enabled || !settings.config) {
-        updateSyncIndicators(false, 'Mode Lokal');
+        updateSyncIndicators('disconnected', 'Sinkronisasi cloud dinonaktifkan');
         return;
       }
+
+      updateSyncIndicators('connecting', 'Menghubungkan ke Firebase...');
 
       try {
         if (fbUnsubscribe) {
@@ -2046,7 +2161,14 @@
         fbUnsubscribe = onSnapshot(
           docRef,
           async (snap) => {
-            updateSyncIndicators(true, 'Cloud Sync Aktif');
+            lastCloudSyncTime = formatNowTime();
+            updateSyncIndicators('connected', `Tersinkron ${lastCloudSyncTime}`);
+
+            if (!hasNotifiedFirebaseResult) {
+              hasNotifiedFirebaseResult = true;
+              showToast(`Terhubung ke Firebase Cloud (Key: ${settings.syncKey}) ☁️`, 'success');
+            }
+
             if (snap.exists()) {
               const data = snap.data();
               if (data && data.payload) {
@@ -2068,23 +2190,42 @@
                   saveLocalOnly();
                   refreshAllUI();
                   isApplyingRemoteSnapshot = false;
+                  showToast('Data terbaru disinkronkan dari Firebase ✨', 'gold');
                 }
               }
             } else {
-              // First time connecting this key: push local state up
               await persistState(true);
             }
           },
           (err) => {
             console.warn('Snapshot listener error:', err);
-            updateSyncIndicators(false, 'Mode Lokal');
+            const reason = err?.code === 'permission-denied'
+              ? 'Izin Firestore ditolak (cek Rules)'
+              : 'Koneksi Firestore terputus';
+            updateSyncIndicators('error', reason);
+            if (!hasNotifiedFirebaseResult) {
+              hasNotifiedFirebaseResult = true;
+              showToast(`Firebase belum terhubung: ${reason}`, 'error');
+            }
           }
         );
       } catch (err) {
         console.warn('Firebase init fallback to local:', err);
-        updateSyncIndicators(false, 'Mode Lokal');
+        const reason = !navigator.onLine
+          ? 'Perangkat sedang offline'
+          : 'Gagal terhubung ke server Firebase';
+        updateSyncIndicators('error', reason);
+        if (!hasNotifiedFirebaseResult) {
+          hasNotifiedFirebaseResult = true;
+          showToast(`Firebase belum terhubung: ${reason}`, 'error');
+        }
       }
     }
+
+    window.retryFirebaseConnection = async function() {
+      showToast('Menguji ulang koneksi Firebase...', 'gold');
+      await initCloudSync(true);
+    };
 
     function parseSmartConfigInput(rawText) {
       const cleaned = rawText
@@ -2095,7 +2236,6 @@
       try {
         return JSON.parse(cleaned);
       } catch (_) {
-        // Convert JS object keys to valid JSON keys
         const jsonified = cleaned
           .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
           .replace(/'/g, '"')
@@ -2108,10 +2248,49 @@
       const settings = getSyncSettings();
       document.getElementById('sync-key-input').value = settings.syncKey || 'aurelia-personal';
       document.getElementById('firebase-config-input').value = JSON.stringify(settings.config || DEFAULT_FIREBASE_CONFIG, null, 2);
+      updateSyncIndicators(firebaseStatusState, firebaseStatusDetail);
       const modal = document.getElementById('sync-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       safeRenderIcons();
+    };
+
+    window.closeSyncModal = function() {
+      const modal = document.getElementById('sync-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.connectCloudSyncFromModal = async function() {
+      const syncKey = document.getElementById('sync-key-input').value.trim() || 'aurelia-personal';
+      const rawCfg = document.getElementById('firebase-config-input').value;
+      try {
+        const parsedCfg = parseSmartConfigInput(rawCfg);
+        if (!parsedCfg || !parsedCfg.projectId || !parsedCfg.apiKey) {
+          showToast('Konfigurasi Firebase tidak lengkap.', 'error');
+          return;
+        }
+        saveSyncSettings({ enabled: true, syncKey, config: parsedCfg });
+        closeSyncModal();
+        showToast('Menghubungkan ke Firebase Cloud...', 'gold');
+        await initCloudSync(true);
+      } catch (e) {
+        showToast('Format konfigurasi tidak valid. Periksa tanda kurung kurawal.', 'error');
+      }
+    };
+
+    window.disconnectCloudSync = function() {
+      const settings = getSyncSettings();
+      settings.enabled = false;
+      saveSyncSettings(settings);
+      if (fbUnsubscribe) {
+        fbUnsubscribe();
+        fbUnsubscribe = null;
+      }
+      hasNotifiedFirebaseResult = false;
+      updateSyncIndicators('disconnected', 'Sinkronisasi cloud dinonaktifkan');
+      closeSyncModal();
+      showToast('Firebase diputuskan. Menggunakan penyimpanan lokal.', 'gold');
     };
 
     window.closeSyncModal = function() {

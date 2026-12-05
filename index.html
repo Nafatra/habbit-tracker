@@ -1402,7 +1402,10 @@
     <div class="luxury-card rounded-3xl max-w-lg w-full p-6 space-y-4 bg-[var(--bg-card-solid)]">
       <div class="flex items-center justify-between border-b border-champagne-500/15 pb-3">
         <div>
-          <h3 class="font-serif text-lg font-bold gold-text-gradient">Cloud Sync Lintas Perangkat</h3>
+          <div class="flex items-center gap-2">
+            <h3 class="font-serif text-lg font-bold gold-text-gradient">Cloud Sync Lintas Perangkat</h3>
+            <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-champagne-500/15 text-champagne-400 border border-champagne-500/30">v3.2</span>
+          </div>
           <p class="text-[11px] text-[var(--text-secondary)]">Sinkronkan data HP dan Laptop secara real-time</p>
         </div>
         <button onclick="closeSyncModal()" class="p-1.5 rounded-full hover:bg-champagne-500/15 text-[var(--text-secondary)] cursor-pointer">
@@ -1474,7 +1477,7 @@
   <script type="module">
     import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     /* =========================================================================
        1. CONSTANTS, STORAGE KEYS & DEFAULT FIREBASE CONFIG
@@ -1727,6 +1730,7 @@
     // Cloud Sync State
     let fbDb = null;
     let fbUnsubscribe = null;
+    let fbWatchdogTimer = null;
     let isCloudConnected = false;
     let isApplyingRemoteSnapshot = false;
     let firebaseStatusState = 'connecting';
@@ -2148,6 +2152,10 @@
           fbUnsubscribe();
           fbUnsubscribe = null;
         }
+        if (fbWatchdogTimer) {
+          clearTimeout(fbWatchdogTimer);
+          fbWatchdogTimer = null;
+        }
 
         const existingApps = getApps();
         for (const app of existingApps) {
@@ -2161,14 +2169,26 @@
         } catch (authErr) {
           console.warn('Anonymous auth dilewati, lanjut menghubungkan Firestore:', authErr?.code || authErr);
         }
-        fbDb = getFirestore(fbApp);
+        fbDb = initializeFirestore(fbApp, {
+          experimentalAutoDetectLongPolling: true
+        });
 
         const safeKey = (settings.syncKey || 'aurelia-personal').replace(/[^a-zA-Z0-9_-]/g, '_');
         const docRef = doc(fbDb, 'artifacts', 'aurelia-habit-suite', 'public', 'data', 'sync_vault', safeKey);
 
+        fbWatchdogTimer = setTimeout(() => {
+          if (!isCloudConnected) {
+            updateSyncIndicators('error', 'Timeout: matikan Brave Shields (ikon singa) atau cek Rules Firestore');
+          }
+        }, 10000);
+
         fbUnsubscribe = onSnapshot(
           docRef,
           async (snap) => {
+            if (fbWatchdogTimer) {
+              clearTimeout(fbWatchdogTimer);
+              fbWatchdogTimer = null;
+            }
             lastCloudSyncTime = formatNowTime();
             updateSyncIndicators('connected', `Key: ${settings.syncKey} • Sinkron ${lastCloudSyncTime}`);
             if (!hasNotifiedFirebaseResult) {
@@ -2217,6 +2237,10 @@
             }
           },
           (err) => {
+            if (fbWatchdogTimer) {
+              clearTimeout(fbWatchdogTimer);
+              fbWatchdogTimer = null;
+            }
             console.warn('Snapshot listener error:', err);
             const reason = err?.code === 'permission-denied'
               ? 'Izin Firestore ditolak (aktifkan allow read, write: if true di tab Rules)'
@@ -2229,6 +2253,10 @@
           }
         );
       } catch (err) {
+        if (fbWatchdogTimer) {
+          clearTimeout(fbWatchdogTimer);
+          fbWatchdogTimer = null;
+        }
         console.warn('Firebase init fallback to local:', err);
         const reason = !navigator.onLine
           ? 'Perangkat sedang offline'
